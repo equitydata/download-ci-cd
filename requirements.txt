@@ -1,0 +1,4 @@
+requests
+pandas
+selenium>=4.11
+playwright

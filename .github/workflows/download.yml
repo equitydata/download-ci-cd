@@ -1,0 +1,81 @@
+name: Daily equity data download
+
+on:
+  schedule:
+    - cron: "0 13 * * 1-5"   # 18:30 IST, Mon-Fri
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: download
+  cancel-in-progress: false
+
+jobs:
+  download:
+    runs-on: ubuntu-latest   # switch to [self-hosted] if NSE blocks GitHub IPs
+    timeout-minutes: 120
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          python -m playwright install --with-deps chromium
+
+      - name: Write Screener auth
+        env:
+          SCREENER_AUTH_JSON: ${{ secrets.SCREENER_AUTH_JSON }}
+        run: |
+          if [ -n "$SCREENER_AUTH_JSON" ]; then
+            printf '%s' "$SCREENER_AUTH_JSON" > screener_auth.json
+          else
+            echo "::warning::SCREENER_AUTH_JSON secret not set; screener step will fail"
+          fi
+
+      - name: Run downloaders
+        id: run
+        env:
+          HTTPS_PROXY: ${{ secrets.HTTPS_PROXY }}
+        run: bash master.sh
+        continue-on-error: true
+
+      - name: Remove auth file
+        if: always()
+        run: rm -f screener_auth.json
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: data-${{ github.run_id }}
+          path: data/
+          retention-days: 30
+
+      - name: Commit data
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "No new data"
+          else
+            git commit -m "data: $(date +%Y-%m-%d)"
+            git pull --rebase
+            git push
+          fi
+
+      - name: Report step failures
+        if: steps.run.outcome == 'failure'
+        run: |
+          echo "::error::One or more downloaders failed; see 'Run downloaders' logs"
+          exit 1
