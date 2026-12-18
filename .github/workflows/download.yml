@@ -4,6 +4,17 @@ on:
   schedule:
     - cron: "0 13 * * 1-5"   # 18:30 IST, Mon-Fri
   workflow_dispatch:
+    inputs:
+      steps:
+        description: "Steps to run: all, or comma list of bulk,screener,global,one,nse"
+        required: true
+        default: "all"
+        type: string
+      commit_data:
+        description: "Commit downloaded CSVs to the repo"
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: write
@@ -45,6 +56,7 @@ jobs:
         id: run
         env:
           HTTPS_PROXY: ${{ secrets.HTTPS_PROXY }}
+          STEPS: ${{ inputs.steps || 'all' }}
         run: bash master.sh
         continue-on-error: true
 
@@ -61,7 +73,7 @@ jobs:
           retention-days: 30
 
       - name: Commit data
-        if: always()
+        if: always() && (github.event_name == 'schedule' || inputs.commit_data)
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
