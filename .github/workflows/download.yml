@@ -30,7 +30,7 @@ jobs:
         env:
           SOURCE: ${{ inputs.source || 'all' }}
         run: |
-          nse='{"source":"nse","steps":"bulk,one,nse"}'
+          nse='{"source":"nse","steps":"bulk,one"}'
           scr='{"source":"screener","steps":"screener"}'
           case "$SOURCE" in
             nse) m="[$nse]" ;;
