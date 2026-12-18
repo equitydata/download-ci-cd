@@ -1,0 +1,40 @@
+name: TEST nse reachability
+on:
+  push:
+    branches: [test-nse]
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install requests pandas selenium
+      - name: Test
+        run: |
+          mkdir -p test-results && cd test-results
+          {
+            echo "== runner IP: $(curl -s https://api.ipify.org)"
+            echo "== curl www.nseindia.com/api/allIndices"
+            curl -s -o /dev/null -w "HTTP %{http_code}\n" -A "Mozilla/5.0" https://www.nseindia.com/api/allIndices
+            echo "== bulk/block/short"
+            python ../scripts/nse-all-reports-bulk-block-short.py
+            echo "== one.py (2 indices)"
+            timeout 300 python ../scripts/one.py "NIFTY 50" "NIFTY BANK"
+            echo "== allIndices via requests"
+            timeout 120 python -c "import sys; sys.path.insert(0,'../scripts'); import one; print(len(one.get_all_indices()), 'indices')"
+            echo "== files"; ls -la . nse_downloads 2>/dev/null
+          } > log.txt 2>&1 || true
+          cat log.txt
+      - name: Commit log
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add -f test-results/log.txt
+          git commit -m "test results [skip ci]"
+          git push
