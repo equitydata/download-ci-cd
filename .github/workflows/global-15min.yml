@@ -1,0 +1,57 @@
+name: Global indices (every 15 min)
+
+on:
+  schedule:
+    - cron: "*/15 * * * 1-5"   # every 15 min, Mon-Fri (UTC); GitHub may delay runs a few minutes
+  workflow_dispatch:
+    inputs:
+      commit_data:
+        description: "Commit downloaded CSV to the repo"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: global-15min
+  cancel-in-progress: false
+
+jobs:
+  global:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TZ: Asia/Kolkata
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install requests pandas
+
+      - name: Run global.py
+        env:
+          STEPS: global
+        run: OUTPUT_DIR="$GITHUB_WORKSPACE/data/global/$(date +%Y%m%d)" bash master.sh
+
+      - name: Commit data
+        if: github.event_name == 'schedule' || inputs.commit_data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data/global/
+          if git diff --cached --quiet; then
+            echo "No new data"; exit 0
+          fi
+          git commit -m "global: $(date '+%Y-%m-%d %H:%M')"
+          for i in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
