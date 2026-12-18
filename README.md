@@ -17,3 +17,6 @@ Secrets (Settings → Secrets → Actions):
 - `HTTPS_PROXY` (optional) – an India-based proxy, in case NSE blocks GitHub IPs
 
 If NSE returns 401/403 on GitHub runners, register a self-hosted runner and set `runs-on: self-hosted`.
+
+## License
+Code: MIT (see LICENSE). Data downloaded by these scripts belongs to NSE India and Screener.in and is subject to their terms of use; the MIT license covers code only.
