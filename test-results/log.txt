@@ -1,0 +1,51 @@
+== runner IP: 20.9.168.165
+== curl www.nseindia.com/api/allIndices
+HTTP 301
+== bulk/block/short
+Downloading bulk_19122026.csv
+Saved -> nse_downloads/bulk_19122026.csv
+Downloading block_19122026.csv
+Saved -> nse_downloads/block_19122026.csv
+Downloading shortselling_19122026.csv
+Failed (404) -> https://nsearchives.nseindia.com/archives/equities/shortSelling/shortselling_19122026.csv
+Done
+== one.py (2 indices)
+
+Initializing Chrome...
+Establishing NSE session...
+
+================================================================================
+[1/2] NIFTY 50
+================================================================================
+https://www.nseindia.com/api/equity-stock-indices?index=NIFTY%2050
+Saved: NIFTY_50_20261219.csv
+
+================================================================================
+[2/2] NIFTY BANK
+================================================================================
+https://www.nseindia.com/api/equity-stock-indices?index=NIFTY%20BANK
+Saved: NIFTY_BANK_20261219.csv
+
+Chrome session closed.
+== allIndices via requests
+Downloading master index list...
+Saved: NSE_ALL_INDICES_20261219.csv
+Rows : 139
+139 indices
+== files
+.:
+total 88
+drwxr-xr-x 3 runner runner  4096 Dec 19 00:13 .
+drwxr-xr-x 7 runner runner  4096 Dec 19 00:13 ..
+-rw-r--r-- 1 runner runner  4457 Dec 19 00:13 NIFTY_50_20261219.csv
+-rw-r--r-- 1 runner runner  1450 Dec 19 00:13 NIFTY_BANK_20261219.csv
+-rw-r--r-- 1 runner runner 57993 Dec 19 00:13 NSE_ALL_INDICES_20261219.csv
+-rw-r--r-- 1 runner runner  1169 Dec 19 00:13 log.txt
+drwxr-xr-x 2 runner runner  4096 Dec 19 00:13 nse_downloads
+
+nse_downloads:
+total 28
+drwxr-xr-x 2 runner runner  4096 Dec 19 00:13 .
+drwxr-xr-x 3 runner runner  4096 Dec 19 00:13 ..
+-rw-r--r-- 1 runner runner  1863 Dec 19 00:13 block_19122026.csv
+-rw-r--r-- 1 runner runner 15649 Dec 19 00:13 bulk_19122026.csv
