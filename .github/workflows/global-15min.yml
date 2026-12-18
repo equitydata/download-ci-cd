@@ -33,7 +33,9 @@ jobs:
           cache: pip
 
       - name: Install dependencies
-        run: pip install requests pandas
+        run: |
+          pip install pandas playwright
+          python -m playwright install --with-deps chromium
 
       - name: Run global.py
         env:
