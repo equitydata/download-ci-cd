@@ -21,19 +21,33 @@ permissions:
   contents: write
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - id: m
+        env:
+          SOURCE: ${{ inputs.source || 'all' }}
+        run: |
+          nse='{"source":"nse","steps":"bulk,one,nse"}'
+          scr='{"source":"screener","steps":"screener"}'
+          case "$SOURCE" in
+            nse) m="[$nse]" ;;
+            screener) m="[$scr]" ;;
+            *) m="[$nse,$scr]" ;;
+          esac
+          echo "matrix=$m" >> "$GITHUB_OUTPUT"
+
   download:
     name: ${{ matrix.source }}
-    if: github.event_name == 'schedule' || inputs.source == 'all' || inputs.source == matrix.source
+    needs: plan
     runs-on: ubuntu-latest   # switch to [self-hosted] if NSE blocks GitHub IPs
     timeout-minutes: 120
     strategy:
       fail-fast: false        # one source failing never cancels the other
       matrix:
-        include:
-          - source: nse
-            steps: bulk,one,nse
-          - source: screener
-            steps: screener
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
       TZ: Asia/Kolkata
     steps:
