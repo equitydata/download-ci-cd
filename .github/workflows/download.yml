@@ -5,11 +5,12 @@ on:
     - cron: "0 13 * * 1-5"   # 18:30 IST, Mon-Fri
   workflow_dispatch:
     inputs:
-      steps:
-        description: "Steps to run: all, or comma list of bulk,screener,global,one,nse"
+      source:
+        description: "Which source to run"
         required: true
-        default: "all"
-        type: string
+        default: all
+        type: choice
+        options: [all, nse, screener]
       commit_data:
         description: "Commit downloaded CSVs to the repo"
         required: true
@@ -19,14 +20,20 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: download
-  cancel-in-progress: false
-
 jobs:
   download:
+    name: ${{ matrix.source }}
+    if: github.event_name == 'schedule' || inputs.source == 'all' || inputs.source == matrix.source
     runs-on: ubuntu-latest   # switch to [self-hosted] if NSE blocks GitHub IPs
     timeout-minutes: 120
+    strategy:
+      fail-fast: false        # one source failing never cancels the other
+      matrix:
+        include:
+          - source: nse
+            steps: bulk,one,nse
+          - source: screener
+            steps: screener
     env:
       TZ: Asia/Kolkata
     steps:
@@ -40,24 +47,26 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r requirements.txt
-          python -m playwright install --with-deps chromium
+          if [ "${{ matrix.source }}" = "screener" ]; then
+            python -m playwright install --with-deps chromium
+          fi
 
       - name: Write Screener auth
+        if: matrix.source == 'screener'
         env:
           SCREENER_AUTH_JSON: ${{ secrets.SCREENER_AUTH_JSON }}
         run: |
-          if [ -n "$SCREENER_AUTH_JSON" ]; then
-            printf '%s' "$SCREENER_AUTH_JSON" > screener_auth.json
-          else
-            echo "::warning::SCREENER_AUTH_JSON secret not set; screener step will fail"
+          if [ -z "$SCREENER_AUTH_JSON" ]; then
+            echo "::error::SCREENER_AUTH_JSON secret not set"; exit 1
           fi
+          printf '%s' "$SCREENER_AUTH_JSON" > screener_auth.json
 
-      - name: Run downloaders
+      - name: Run ${{ matrix.source }} downloaders
         id: run
         env:
           HTTPS_PROXY: ${{ secrets.HTTPS_PROXY }}
-          STEPS: ${{ inputs.steps || 'all' }}
-        run: bash master.sh
+          STEPS: ${{ matrix.steps }}
+        run: OUTPUT_DIR="$GITHUB_WORKSPACE/data/${{ matrix.source }}/$(date +%Y%m%d)" bash master.sh
         continue-on-error: true
 
       - name: Remove auth file
@@ -68,8 +77,9 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: data-${{ github.run_id }}
-          path: data/
+          name: ${{ matrix.source }}-${{ github.run_id }}
+          path: data/${{ matrix.source }}/
+          if-no-files-found: ignore
           retention-days: 30
 
       - name: Commit data
@@ -77,17 +87,19 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add data/
+          git add data/${{ matrix.source }}/ 2>/dev/null || true
           if git diff --cached --quiet; then
-            echo "No new data"
-          else
-            git commit -m "data: $(date +%Y-%m-%d)"
-            git pull --rebase
-            git push
+            echo "No new data"; exit 0
           fi
+          git commit -m "${{ matrix.source }}: $(date +%Y-%m-%d)"
+          for i in 1 2 3 4 5; do
+            git pull --rebase && git push && exit 0
+            sleep $((i * 5))
+          done
+          exit 1
 
-      - name: Report step failures
+      - name: Report failures
         if: steps.run.outcome == 'failure'
         run: |
-          echo "::error::One or more downloaders failed; see 'Run downloaders' logs"
+          echo "::error::${{ matrix.source }} downloaders failed; see logs"
           exit 1
